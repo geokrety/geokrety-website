@@ -7,10 +7,17 @@ runs:
     - name: Find node IP
       shell: bash
       run: |
-        echo "::group::ifconfig eth0"
-        ifconfig eth0
-        echo "::endgroup::"
-        ip=$(ip -o a l | grep eth0 | grep -v inet6 | sed -E 's@.*inet ([^/]+)/.. metric.*@\1@')
+        if ! route=$(ip -4 route get 1.1.1.1); then
+          echo "::error::Could not determine the runner's IPv4 route"
+          exit 1
+        fi
+
+        ip=$(awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' <<< "$route")
+        if [[ -z "$ip" ]]; then
+          echo "::error::No source IPv4 address in route: $route"
+          exit 1
+        fi
+
         echo "GK_FQDN=$ip" | tee -a "${GITHUB_ENV}"
 
     - name: Find public node IP
